@@ -2,6 +2,7 @@ package server
 
 import (
 	"github.com/knadh/koanf/parsers/yaml"
+	"github.com/knadh/koanf/providers/env/v2"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
 )
@@ -13,10 +14,7 @@ type Config struct {
 	DBPath        string `koanf:"db_path"`
 	DBType        string `koanf:"db_type"`
 	LogLevel      string `koanf:"log_level"`
-	ProxyConfig   struct {
-		ServerAddress string `koanf:"address"`
-		Token         string `koanf:"token"`
-	} `koanf:"proxy"`
+	ProxyAddress  string `koanf:"proxy_address"`
 }
 
 func LoadConfig(path string) (*Config, error) {
@@ -25,10 +23,11 @@ func LoadConfig(path string) (*Config, error) {
 			return nil, err
 		}
 	}
+	k.Load(env.Provider(".", env.Opt{}), nil)
 	c := Config{
 		ListenAddress: ":8081",
 		DBPath:        "./fence.db",
-		DBType:        "badger",
+		DBType:        "sql",
 		LogLevel:      "info",
 	}
 	if err := k.UnmarshalWithConf("", &c, koanf.UnmarshalConf{Tag: "koanf"}); err != nil {

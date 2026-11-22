@@ -7,7 +7,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/binarymatt/fence/pkg/server"
+	"github.com/binarymatt/fence/internal/server"
 )
 
 func main() {
@@ -16,6 +16,12 @@ func main() {
 		Name:   "fence",
 		Usage:  "metamorphosis event hub",
 		Action: action,
+		Commands: []*cli.Command{
+			{
+				Name:   "sidecar",
+				Action: sidecarAction,
+			},
+		},
 
 		Flags: []cli.Flag{
 			&cli.StringFlag{
@@ -30,6 +36,10 @@ func main() {
 		slog.Error("failed during run", "error", err)
 		os.Exit(1)
 	}
+}
+func sidecarAction(ctx context.Context, cmd *cli.Command) error {
+	slog.Info("running fence proxy as sidecar")
+	return nil
 }
 func action(ctx context.Context, cmd *cli.Command) error {
 	configPath := cmd.String("config")

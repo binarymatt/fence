@@ -113,3 +113,10 @@ func TestIsAllowed_Allow(t *testing.T) {
 	must.NoError(t, err)
 	must.True(t, resp.Decision)
 }
+
+func TestHashProto(t *testing.T) {
+	msg := &fencev1.IsAllowedRequest{}
+	hashStr, err := hashProto(msg)
+	must.NoError(t, err)
+	must.Eq(t, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", hashStr)
+}

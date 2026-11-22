@@ -2,10 +2,15 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/cedar-policy/cedar-go"
+	"github.com/scalalang2/golang-fifo/sieve"
+	"google.golang.org/protobuf/proto"
 
 	fencev1 "github.com/binarymatt/fence/gen/fence/v1"
 	"github.com/binarymatt/fence/gen/fence/v1/fencev1connect"
@@ -16,12 +21,15 @@ import (
 var _ fencev1connect.FenceServiceHandler = (*Service)(nil)
 var _ fencev1connect.FenceAdminServiceHandler = (*Service)(nil)
 
-func New(ds database.DataStore) *Service {
-	return &Service{ds: ds}
+func New(ds database.DataStore, client fencev1connect.FenceServiceClient) *Service {
+	cache := sieve.New[string, *fencev1.IsAllowedResponse](1e5, 30*time.Second)
+	return &Service{ds: ds, cache: cache}
 }
 
 type Service struct {
-	ds database.DataStore
+	ds          database.DataStore
+	proxyClient fencev1connect.FenceServiceClient
+	cache       *sieve.Sieve[string, *fencev1.IsAllowedResponse]
 }
 
 func fenceToCedarUID(uid *fencev1.UID) cedar.EntityUID {
@@ -46,7 +54,31 @@ func (s *Service) addEntities(em cedar.EntityMap, entities []*fencev1.Entity) {
 		em[id] = ent
 	}
 }
+
+func hashProto(msg proto.Message) (string, error) {
+	opts := proto.MarshalOptions{
+		Deterministic: true,
+	}
+	b, err := opts.Marshal(msg)
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.Sum256(b)
+	return hex.EncodeToString(hash[:]), nil
+}
+
 func (s *Service) IsAllowed(ctx context.Context, req *fencev1.IsAllowedRequest) (*fencev1.IsAllowedResponse, error) {
+	if s.proxyClient != nil {
+		key, err := hashProto(req)
+		if err != nil {
+			return nil, err
+		}
+		resp, ok := s.cache.Get(key)
+		if ok {
+			return resp, nil
+		}
+		return s.proxyClient.IsAllowed(ctx, req)
+	}
 	tenant := &fencev1.UID{
 		Type: "Tenant",
 		Id:   req.GetTenant(),

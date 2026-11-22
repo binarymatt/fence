@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -10,11 +11,14 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"connectrpc.com/otelconnect"
 	"connectrpc.com/validate"
-	"github.com/dgraph-io/badger/v4"
+	"github.com/hashicorp/go-retryablehttp"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
 	"github.com/uptrace/bun/driver/sqliteshim"
+	"github.com/uptrace/bun/extra/bunotel"
+	"go.opentelemetry.io/otel"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/binarymatt/fence/gen/fence/v1/fencev1connect"
@@ -23,9 +27,7 @@ import (
 	"github.com/binarymatt/fence/internal/service"
 )
 
-func initBadger() {}
 func initializeLogging(cfg *Config) {
-	// h := slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: programLevel})
 	level := slog.LevelInfo
 	levelStr := strings.ToLower(cfg.LogLevel)
 	switch levelStr {
@@ -36,15 +38,48 @@ func initializeLogging(cfg *Config) {
 	}
 	slog.SetLogLoggerLevel(level)
 }
-func initializeMetrics() {}
-func initializeTracing() {}
+func setupOtel(ctx context.Context) (func(context.Context) error, error) {
+	var shutdownFuncs []func(context.Context) error
+	var err error
+	shutdown := func(ctx context.Context) error {
+		var err error
+		for _, fn := range shutdownFuncs {
+			err = errors.Join(err, fn(ctx))
+		}
+		shutdownFuncs = nil
+		return err
+	}
+	handleErr := func(inErr error) {
+		err = errors.Join(inErr, shutdown(ctx))
+	}
+	prop := newPropagator()
+	otel.SetTextMapPropagator(prop)
+	// Set up trace provider.
+	tracerProvider, err := newTracerProvider(ctx)
+	if err != nil {
+		handleErr(err)
+		return shutdown, err
+	}
+	shutdownFuncs = append(shutdownFuncs, tracerProvider.Shutdown)
+	otel.SetTracerProvider(tracerProvider)
+
+	// Set up meter provider.
+	meterProvider, err := newMeterProvider(ctx)
+	if err != nil {
+		handleErr(err)
+		return shutdown, err
+	}
+	shutdownFuncs = append(shutdownFuncs, meterProvider.Shutdown)
+	otel.SetMeterProvider(meterProvider)
+
+	return shutdown, err
+
+}
 func initDB(ctx context.Context, db *bun.DB) error {
 	return migrations.Migrate(ctx, db)
 }
 func New(ctx context.Context, cfg *Config) (*server, error) {
 	initializeLogging(cfg)
-	initializeMetrics()
-	initializeTracing()
 	var store database.DataStore
 	if cfg.DBType == "sql" {
 
@@ -52,21 +87,23 @@ func New(ctx context.Context, cfg *Config) (*server, error) {
 		if err != nil {
 			return nil, err
 		}
-		db := bun.NewDB(sqlDB, sqlitedialect.New())
+		db := bun.NewDB(sqlDB, sqlitedialect.New()).WithQueryHook(bunotel.NewQueryHook(bunotel.WithDBName("fencedb")))
 		if err := initDB(ctx, db); err != nil {
 			return nil, err
 		}
 		store = database.NewSqlDatastore(db)
 	}
-	if cfg.DBType == "badger" {
-		db, err := badger.Open(badger.DefaultOptions(cfg.DBPath))
-		if err != nil {
-			return nil, err
-		}
-		store = database.NewBaderStore(db)
+	if store == nil {
+		return nil, errors.New("no valid data store configuration found")
 	}
-	svc := service.New(store)
-	return &server{cfg, svc}, nil
+	var client fencev1connect.FenceServiceClient
+	if cfg.ProxyAddress != "" {
+		retryable := retryablehttp.NewClient()
+		connectClient := connect.NewClient(connecthttp.NewTransport(retryable.StandardClient(), cfg.ProxyAddress))
+		client = fencev1connect.NewFenceServiceClient(connectClient)
+	}
+	svc := service.New(store, client)
+	return &server{cfg: cfg, service: svc}, nil
 }
 
 type server struct {
@@ -76,7 +113,7 @@ type server struct {
 
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		slog.Debug("processing request", "method", r.Method, "uri", r.RequestURI)
+		slog.Info("processing request", "method", r.Method, "uri", r.RequestURI)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -95,10 +132,23 @@ func corsMiddleware(next http.Handler) http.Handler {
 func (a *server) Run(ctx context.Context) error {
 	eg, ctx := errgroup.WithContext(ctx)
 	mux := http.NewServeMux()
-	server := connect.NewServer(validate.NewServerInterceptor())
+	shutdown, err := setupOtel(ctx)
+	if err != nil {
+		return err
+	}
+
+	otelInterceptor, err := otelconnect.NewServerInterceptor(otelconnect.WithTrustRemote())
+	if err != nil {
+		return err
+	}
+	validationInterceptor := validate.NewServerInterceptor()
+	server := connect.NewServer(otelInterceptor, validationInterceptor)
 	fencev1connect.RegisterFenceServiceHandler(server, a.service)
-	fencev1connect.RegisterFenceAdminServiceHandler(server, a.service)
+	if a.cfg.ProxyAddress == "" {
+		fencev1connect.RegisterFenceAdminServiceHandler(server, a.service)
+	}
 	connecthttp.Mount(mux, server)
+
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
 		slog.Debug("health check")
 		w.Write([]byte("ok"))
@@ -121,6 +171,7 @@ func (a *server) Run(ctx context.Context) error {
 		<-ctx.Done()
 		cx, done := context.WithTimeout(context.Background(), 5*time.Second)
 		defer done()
+		_ = shutdown(cx)
 		return s.Shutdown(cx)
 	})
 	return eg.Wait()

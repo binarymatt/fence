@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"context"
+	"embed"
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/migrate"
@@ -9,8 +10,11 @@ import (
 
 var Migrations = migrate.NewMigrations()
 
+//go:embed *.sql
+var sqlMigrations embed.FS
+
 func init() {
-	if err := Migrations.DiscoverCaller(); err != nil {
+	if err := Migrations.Discover(sqlMigrations); err != nil {
 		panic(err)
 	}
 }

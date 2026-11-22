@@ -1,0 +1,3 @@
+listen_address: :8081
+db_path: sample.db
+db_type: sql
