@@ -1,0 +1,6 @@
+packages: []
+
+allowBuilds:
+  "@bufbuild/buf": false
+  esbuild: true
+  msw: false
