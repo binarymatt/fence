@@ -361,8 +361,8 @@ func (_c *MockDataStore_DeletePolicy_Call) RunAndReturn(run func(ctx context.Con
 }
 
 // GetEntities provides a mock function for the type MockDataStore
-func (_mock *MockDataStore) GetEntities(ctx context.Context, tenantId *fencev1.UID) ([]*fencev1.Entity, error) {
-	ret := _mock.Called(ctx, tenantId)
+func (_mock *MockDataStore) GetEntities(ctx context.Context, tenantId *fencev1.UID, entityType *string) ([]*fencev1.Entity, error) {
+	ret := _mock.Called(ctx, tenantId, entityType)
 
 	if len(ret) == 0 {
 		panic("no return value specified for GetEntities")
@@ -370,18 +370,18 @@ func (_mock *MockDataStore) GetEntities(ctx context.Context, tenantId *fencev1.U
 
 	var r0 []*fencev1.Entity
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *fencev1.UID) ([]*fencev1.Entity, error)); ok {
-		return returnFunc(ctx, tenantId)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *fencev1.UID, *string) ([]*fencev1.Entity, error)); ok {
+		return returnFunc(ctx, tenantId, entityType)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *fencev1.UID) []*fencev1.Entity); ok {
-		r0 = returnFunc(ctx, tenantId)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *fencev1.UID, *string) []*fencev1.Entity); ok {
+		r0 = returnFunc(ctx, tenantId, entityType)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*fencev1.Entity)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *fencev1.UID) error); ok {
-		r1 = returnFunc(ctx, tenantId)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *fencev1.UID, *string) error); ok {
+		r1 = returnFunc(ctx, tenantId, entityType)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -396,11 +396,12 @@ type MockDataStore_GetEntities_Call struct {
 // GetEntities is a helper method to define mock.On call
 //   - ctx context.Context
 //   - tenantId *fencev1.UID
-func (_e *MockDataStore_Expecter) GetEntities(ctx any, tenantId any) *MockDataStore_GetEntities_Call {
-	return &MockDataStore_GetEntities_Call{Call: _e.mock.On("GetEntities", ctx, tenantId)}
+//   - entityType *string
+func (_e *MockDataStore_Expecter) GetEntities(ctx any, tenantId any, entityType any) *MockDataStore_GetEntities_Call {
+	return &MockDataStore_GetEntities_Call{Call: _e.mock.On("GetEntities", ctx, tenantId, entityType)}
 }
 
-func (_c *MockDataStore_GetEntities_Call) Run(run func(ctx context.Context, tenantId *fencev1.UID)) *MockDataStore_GetEntities_Call {
+func (_c *MockDataStore_GetEntities_Call) Run(run func(ctx context.Context, tenantId *fencev1.UID, entityType *string)) *MockDataStore_GetEntities_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -410,9 +411,14 @@ func (_c *MockDataStore_GetEntities_Call) Run(run func(ctx context.Context, tena
 		if args[1] != nil {
 			arg1 = args[1].(*fencev1.UID)
 		}
+		var arg2 *string
+		if args[2] != nil {
+			arg2 = args[2].(*string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -423,7 +429,7 @@ func (_c *MockDataStore_GetEntities_Call) Return(entitys []*fencev1.Entity, err 
 	return _c
 }
 
-func (_c *MockDataStore_GetEntities_Call) RunAndReturn(run func(ctx context.Context, tenantId *fencev1.UID) ([]*fencev1.Entity, error)) *MockDataStore_GetEntities_Call {
+func (_c *MockDataStore_GetEntities_Call) RunAndReturn(run func(ctx context.Context, tenantId *fencev1.UID, entityType *string) ([]*fencev1.Entity, error)) *MockDataStore_GetEntities_Call {
 	_c.Call.Return(run)
 	return _c
 }

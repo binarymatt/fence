@@ -134,7 +134,7 @@ func (bds *badgerDataStore) GetEntity(ctx context.Context, tenant, uid *fencev1.
 	})
 	return &entity, err
 }
-func (bds *badgerDataStore) GetEntities(ctx context.Context, tenant *fencev1.UID) ([]*fencev1.Entity, error) {
+func (bds *badgerDataStore) GetEntities(ctx context.Context, tenant *fencev1.UID, entityType *string) ([]*fencev1.Entity, error) {
 	entities := []*fencev1.Entity{}
 	err := bds.db.View(func(txn *badger.Txn) error {
 		opts := badger.DefaultIteratorOptions
@@ -160,7 +160,7 @@ func (bds *badgerDataStore) GetEntities(ctx context.Context, tenant *fencev1.UID
 	return entities, err
 }
 func (bds *badgerDataStore) GetEntityMap(ctx context.Context, tenant *fencev1.UID) (cedar.EntityMap, error) {
-	entities, err := bds.GetEntities(ctx, tenant)
+	entities, err := bds.GetEntities(ctx, tenant, nil)
 	if err != nil {
 		return nil, err
 	}

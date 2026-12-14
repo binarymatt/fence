@@ -14,7 +14,7 @@ type DataStore interface {
 	GetPolicySet(ctx context.Context, tenantID *fencev1.UID) (*cedar.PolicySet, error)
 	GetPolicies(ctx context.Context, tenantID *fencev1.UID) ([]*fencev1.Policy, error)
 	GetPolicy(ctx context.Context, id string) (*cedar.Policy, error)
-	GetEntities(ctx context.Context, tenantId *fencev1.UID) ([]*fencev1.Entity, error)
+	GetEntities(ctx context.Context, tenantId *fencev1.UID, entityType *string) ([]*fencev1.Entity, error)
 	GetEntityMap(ctx context.Context, tenant *fencev1.UID) (cedar.EntityMap, error)
 	AddEntities(ctx context.Context, tenant *fencev1.UID, entities ...*fencev1.Entity) error
 	DeleteEntity(ctx context.Context, tenant *fencev1.UID, uid *fencev1.UID) error

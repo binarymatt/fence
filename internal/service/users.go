@@ -31,5 +31,11 @@ func (s *Service) DeleteUser(ctx context.Context, req *fencev1.DeleteUserRequest
 	return &fencev1.DeleteUserResponse{}, nil
 }
 func (s *Service) ListUsers(ctx context.Context, req *fencev1.ListUsersRequest) (*fencev1.ListUsersResponse, error) {
-	return nil, nil
+	users, err := s.ds.GetEntities(ctx, req.GetTenant(), new("User"))
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "failed to get user entities").WithCause(err)
+	}
+	return &fencev1.ListUsersResponse{
+		Users: users,
+	}, nil
 }

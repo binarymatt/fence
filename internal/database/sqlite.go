@@ -113,11 +113,14 @@ func (s *sqlDataStore) GetEntity(ctx context.Context, tenant, uid *fencev1.UID) 
 	}
 	return entity.ToProto(), nil
 }
-func (s *sqlDataStore) GetEntities(ctx context.Context, tenant *fencev1.UID) ([]*fencev1.Entity, error) {
+func (s *sqlDataStore) GetEntities(ctx context.Context, tenant *fencev1.UID, entityType *string) ([]*fencev1.Entity, error) {
 	var entities []models.Entity
 	query := s.db.NewSelect().Model(&entities)
 	if tenant != nil {
 		query = query.Where("tenant_id = ?", tenant.Id)
+	}
+	if entityType != nil {
+		query = query.Where("type = ?", entityType)
 	}
 	if err := query.Scan(ctx); err != nil {
 		return nil, err
@@ -130,7 +133,7 @@ func (s *sqlDataStore) GetEntities(ctx context.Context, tenant *fencev1.UID) ([]
 }
 func (s *sqlDataStore) GetEntityMap(ctx context.Context, tenant *fencev1.UID) (cedar.EntityMap, error) {
 
-	entities, err := s.GetEntities(ctx, tenant)
+	entities, err := s.GetEntities(ctx, tenant, nil)
 	if err != nil {
 		return nil, err
 	}

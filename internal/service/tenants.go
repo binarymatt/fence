@@ -5,12 +5,22 @@ import (
 	"log/slog"
 
 	"connectrpc.com/connect/v2"
+	"uuid"
 
 	fencev1 "github.com/binarymatt/fence/gen/fence/v1"
 )
 
 // TODO: add authn with admin token
 func (s *Service) CreateTenant(ctx context.Context, req *fencev1.CreateTenantRequest) (*fencev1.CreateTenantResponse, error) {
+	slog.Info("creating tenant", "tenant", req.Tenant)
+	tenant := req.Tenant
+	if tenant.Id == nil {
+
+		tenant.Id = &fencev1.UID{
+			Type: "Tenant",
+			Id:   uuid.NewV7().String(),
+		}
+	}
 	if err := s.ds.AddTenant(ctx, req.Tenant); err != nil {
 		slog.Error("failed to add entities", "error", err)
 		return nil, connect.NewError(connect.CodeInternal, "failed to add entities").WithCause(err)
