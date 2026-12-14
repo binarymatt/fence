@@ -60,7 +60,7 @@ message Tenant {
     message: "must be tenant entity"
     expression: "this.type == 'Tenant'"
   }];
-  string name = 2;
+  string name = 2 [(buf.validate.field).string.min_len = 3];
 }
 message ListTenantRequest {}
 message ListTenantResponse {
@@ -107,7 +107,8 @@ message ListUsersResponse {
 }
 message CreateRoleRequest {
   UID tenant = 1 [(buf.validate.field).required = true];
-  Entity role = 2;
+  string name = 2 [(buf.validate.field).required = true];
+  Entity role = 3;
   option (buf.validate.message).cel = {
     id: "role.type"
     message: "must be role entity"

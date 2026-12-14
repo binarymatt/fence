@@ -951,7 +951,8 @@ func (x *ListUsersResponse) GetUsers() []*Entity {
 type CreateRoleRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tenant        *UID                   `protobuf:"bytes,1,opt,name=tenant,proto3" json:"tenant,omitempty"`
-	Role          *Entity                `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Role          *Entity                `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -991,6 +992,13 @@ func (x *CreateRoleRequest) GetTenant() *UID {
 		return x.Tenant
 	}
 	return nil
+}
+
+func (x *CreateRoleRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
 }
 
 func (x *CreateRoleRequest) GetRole() *Entity {
@@ -1313,10 +1321,10 @@ const file_fence_v1_admin_proto_rawDesc = "" +
 	"\x06tenant\x18\x01 \x01(\v2\r.fence.v1.UIDR\x06tenant\x12\x16\n" +
 	"\x02id\x18\x02 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x02id\"=\n" +
 	"\x11GetPolicyResponse\x12(\n" +
-	"\x06policy\x18\x01 \x01(\v2\x10.fence.v1.PolicyR\x06policy\"q\n" +
+	"\x06policy\x18\x01 \x01(\v2\x10.fence.v1.PolicyR\x06policy\"z\n" +
 	"\x06Tenant\x12S\n" +
-	"\x02id\x18\x01 \x01(\v2\r.fence.v1.UIDB4\xbaH1\xba\x01.\x12\x15must be tenant entity\x1a\x15this.type == 'Tenant'R\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\x13\n" +
+	"\x02id\x18\x01 \x01(\v2\r.fence.v1.UIDB4\xbaH1\xba\x01.\x12\x15must be tenant entity\x1a\x15this.type == 'Tenant'R\x02id\x12\x1b\n" +
+	"\x04name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x03R\x04name\"\x13\n" +
 	"\x11ListTenantRequest\"@\n" +
 	"\x12ListTenantResponse\x12*\n" +
 	"\atenants\x18\x01 \x03(\v2\x10.fence.v1.TenantR\atenants\"?\n" +
@@ -1340,10 +1348,11 @@ const file_fence_v1_admin_proto_rawDesc = "" +
 	"\x10ListUsersRequest\x12-\n" +
 	"\x06tenant\x18\x01 \x01(\v2\r.fence.v1.UIDB\x06\xbaH\x03\xc8\x01\x01R\x06tenant\";\n" +
 	"\x11ListUsersResponse\x12&\n" +
-	"\x05users\x18\x01 \x03(\v2\x10.fence.v1.EntityR\x05users\"\xad\x01\n" +
+	"\x05users\x18\x01 \x03(\v2\x10.fence.v1.EntityR\x05users\"\xc9\x01\n" +
 	"\x11CreateRoleRequest\x12-\n" +
-	"\x06tenant\x18\x01 \x01(\v2\r.fence.v1.UIDB\x06\xbaH\x03\xc8\x01\x01R\x06tenant\x12$\n" +
-	"\x04role\x18\x02 \x01(\v2\x10.fence.v1.EntityR\x04role:C\xbaH@\x1a>\n" +
+	"\x06tenant\x18\x01 \x01(\v2\r.fence.v1.UIDB\x06\xbaH\x03\xc8\x01\x01R\x06tenant\x12\x1a\n" +
+	"\x04name\x18\x02 \x01(\tB\x06\xbaH\x03\xc8\x01\x01R\x04name\x12$\n" +
+	"\x04role\x18\x03 \x01(\v2\x10.fence.v1.EntityR\x04role:C\xbaH@\x1a>\n" +
 	"\trole.type\x12\x13must be role entity\x1a\x1cthis.role.uid.type == 'Role'\"\x14\n" +
 	"\x12CreateRoleResponse\"<\n" +
 	"\x11DeleteRoleRequest\x12'\n" +
