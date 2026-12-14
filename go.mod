@@ -15,6 +15,7 @@ require (
 	github.com/knadh/koanf/providers/env/v2 v2.0.2
 	github.com/knadh/koanf/providers/file v1.2.0
 	github.com/knadh/koanf/v2 v2.3.0
+	github.com/lmittmann/tint v1.2.1
 	github.com/scalalang2/golang-fifo v1.2.0
 	github.com/shoenig/test v1.12.2
 	github.com/spf13/afero v1.15.0

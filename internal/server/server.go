@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"connectrpc.com/otelconnect"
 	"connectrpc.com/validate"
 	"github.com/hashicorp/go-retryablehttp"
+	"github.com/lmittmann/tint"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
 	"github.com/uptrace/bun/driver/sqliteshim"
@@ -36,7 +38,11 @@ func initializeLogging(cfg *Config) {
 	case "warn":
 		level = slog.LevelWarn
 	}
-	slog.SetLogLoggerLevel(level)
+	logger := slog.New(tint.NewHandler(os.Stderr, &tint.Options{
+		Level:      level,
+		TimeFormat: time.Kitchen,
+	}))
+	slog.SetDefault(logger)
 }
 func setupOtel(ctx context.Context) (func(context.Context) error, error) {
 	var shutdownFuncs []func(context.Context) error
@@ -129,6 +135,38 @@ func corsMiddleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+func NewLoggingInterceptor() connect.ServerInterceptor {
+	return func(next connect.ServerFunc) connect.ServerFunc {
+		return func(ctx context.Context, spec connect.Spec, stream connect.ServerStream) error {
+			start := time.Now()
+
+			// Execute the RPC
+			err := next(ctx, spec, stream)
+
+			// Gather metadata
+			duration := time.Since(start)
+			attrs := []slog.Attr{
+				slog.String("procedure", spec.Procedure),
+				slog.Duration("duration", duration),
+			}
+
+			// Optional: Log the request payload (be careful with sensitive data/PII)
+			// attrs = append(attrs, slog.Any("request", req.Any()))
+
+			if err != nil {
+				attrs = append(attrs,
+					slog.String("code", connect.CodeOf(err).String()),
+					slog.String("error", err.Error()),
+				)
+				slog.LogAttrs(ctx, slog.LevelError, "RPC failed", attrs...)
+			} else {
+				slog.LogAttrs(ctx, slog.LevelInfo, "RPC completed", attrs...)
+			}
+
+			return err
+		}
+	}
+}
 func (a *server) Run(ctx context.Context) error {
 	eg, ctx := errgroup.WithContext(ctx)
 	mux := http.NewServeMux()
@@ -142,7 +180,7 @@ func (a *server) Run(ctx context.Context) error {
 		return err
 	}
 	validationInterceptor := validate.NewServerInterceptor()
-	server := connect.NewServer(otelInterceptor, validationInterceptor)
+	server := connect.NewServer(otelInterceptor, validationInterceptor, NewLoggingInterceptor())
 	fencev1connect.RegisterFenceServiceHandler(server, a.service)
 	if a.cfg.ProxyAddress == "" {
 		fencev1connect.RegisterFenceAdminServiceHandler(server, a.service)
