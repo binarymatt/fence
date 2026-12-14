@@ -1,13 +1,24 @@
 version: "3"
 tasks:
+  ui:dev:
+    cmds:
+      - cd ui && pnpm run dev
+  go:dev:
+    cmds:
+     - air
   go:test:
     cmds:
       - go test ./... -cover
-  proto:
+  proto:lint:
+    cmds:
+      - buf lint
+  proto:build:
+    deps: [proto:lint]
     cmds:
       - rm -rf gen
-      - buf lint
       - buf generate
+      - cd ui/app && rm -rf gen
+      - cd ui && npx buf generate
   go:mocks:
     cmds:
       - mockery
